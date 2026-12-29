@@ -40,7 +40,7 @@ export class CppUTestAdapter implements TestAdapter {
 
 		this.disposables.push(this.testsEmitter, this.testStatesEmitter, this.autorunEmitter);
 
-		this.settingsProvider = new VscodeSettingsProvider(this.log);
+		this.settingsProvider = new VscodeSettingsProvider(this.log, this.workspace);
 		this.processExecuter = new NodeProcessExecuter();
 		const vscodeAdapter = new VscodeAdapterImplementation();
 		const resultParser = new RegexResultParser();

@@ -31,7 +31,7 @@ Add the following to your VS Code `settings.json` to specify your test executabl
 - ```testExecutable```: Path(s) to your test executables. Supports wildcards (*) and semicolon-separated lists.
 - ```testExecutablePath```: Working directory for running tests. If not set, each executable runs from its own directory.
 
-Both settings support the ```${workspaceFolder}``` variable. 
+Both settings support the following variables: `${workspaceFolder}`, `${workspaceRoot}` (legacy alias for `${workspaceFolder}`), `${workspaceFolder:<name>}` (for multi-root workspaces), and `${workspaceFolderBasename}`.
 
 ## Pre-Launch Task (Optional)
 
