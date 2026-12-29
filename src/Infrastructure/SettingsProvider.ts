@@ -1,3 +1,4 @@
+import { basename } from 'path';
 import { Log } from 'vscode-test-adapter-util';
 import { IWorkspaceFolder } from './IWorkspaceFolder';
 import { IDebugConfiguration } from './IDebugConfiguration';
@@ -71,22 +72,60 @@ export abstract class SettingsProvider {
 
   /**
  * This function converts some of the VSCode variables like workspaceFolder
- * into their correspoing values. This is a workaround for https://github.com/microsoft/vscode/issues/46471
+ * into their corresponding values. This is a workaround for https://github.com/microsoft/vscode/issues/46471
  * @param input Input string from settings.json
  */
   protected ResolveSettingsVariable(input: string | undefined): string {
-    if (input) {
-      const result: string[] | null = input.match(/\$\{(.*)\}/gmi);
-      if (result && result.length > 0) {
-        this.log.info(`replacing config variabe "${input}"`);
-        input = input.replace(/(\$\{file\})/gmi, this.GetCurrentFilename());
-        input = input.replace(/(\$\{workspaceFolder\})/gmi, this.GetCurrentWorkspaceFolder());
-        this.log.info(`replaced variable is now "${input}"`);
-      }
-      return input;
-    }
-    else {
+    if (!input) {
       return "";
     }
+
+    if (!/\$\{[^}]+\}/.test(input)) {
+      return input;
+    }
+
+    this.log.info(`replacing config variable "${input}"`);
+    const unresolved: string[] = [];
+
+    const resolved = input.replace(/\$\{([^}]+)\}/g, (match, rawName: string) => {
+      const namedFolderMatch = /^workspaceFolder:(.+)$/i.exec(rawName);
+      if (namedFolderMatch) {
+        const folderName = namedFolderMatch[1];
+        const folder = this.GetWorkspaceFolders()?.find(f => f.name === folderName);
+        const fsPath = folder
+          ? (typeof folder.uri === "string" ? folder.uri : folder.uri?.fsPath)
+          : undefined;
+        if (typeof fsPath === "string" && fsPath.length > 0) {
+          return fsPath;
+        }
+        unresolved.push(match);
+        return match;
+      }
+
+      switch (rawName.toLowerCase()) {
+        case "file":
+          return this.GetCurrentFilename();
+        case "workspacefolder":
+        case "workspaceroot":
+          return this.GetCurrentWorkspaceFolder();
+        case "workspacefolderbasename": {
+          const current = this.GetCurrentWorkspaceFolder();
+          if (current) {
+            return basename(current);
+          }
+          unresolved.push(match);
+          return match;
+        }
+        default:
+          unresolved.push(match);
+          return match;
+      }
+    });
+
+    this.log.info(`replaced variable is now "${resolved}"`);
+    if (unresolved.length > 0) {
+      this.log.warn(`Could not resolve config variable(s): ${unresolved.join(", ")} in "${input}"`);
+    }
+    return resolved;
   }
 }

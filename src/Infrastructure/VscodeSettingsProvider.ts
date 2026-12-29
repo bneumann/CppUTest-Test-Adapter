@@ -9,13 +9,17 @@ import { IWorkspaceFolder } from './IWorkspaceFolder';
 
 export default class VscodeSettingsProvider extends SettingsProvider {
   private configSection: string = "cpputestTestAdapter";
+  private readonly workspaceFolder?: vscode.WorkspaceFolder;
 
-  constructor(log: Log) {
-    super(log)
+  constructor(log: Log, workspaceFolder?: vscode.WorkspaceFolder) {
+    super(log);
+
+    this.workspaceFolder = workspaceFolder;
+    this.config = this.GetConfig(this.configSection);
 
     vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration(this.configSection)) {
-        const wsConfig = vscode.workspace.getConfiguration(this.configSection);
+      if (event.affectsConfiguration(this.configSection, this.workspaceFolder?.uri)) {
+        const wsConfig = vscode.workspace.getConfiguration(this.configSection, this.workspaceFolder?.uri);
         this.config = {
           debugLaunchConfigurationName: wsConfig["debugLaunchConfigurationName"],
           logfile: wsConfig["logfile"],
@@ -27,13 +31,13 @@ export default class VscodeSettingsProvider extends SettingsProvider {
           preLaunchTask: wsConfig["preLaunchTask"],
           ignoreStderr: wsConfig["ignoreStderr"],
           maxBuffer: wsConfig["maxBuffer"]
-        }
+        };
       }
-    })
+    });
   }
 
   protected override GetConfig(configSection: string): IWorkspaceConfiguration {
-    return (vscode.workspace.getConfiguration(configSection) as any);
+    return (vscode.workspace.getConfiguration(configSection, this.workspaceFolder?.uri) as any);
   }
 
   public override GetPreLaunchTask(): string {
@@ -114,6 +118,9 @@ export default class VscodeSettingsProvider extends SettingsProvider {
   }
 
   protected override GetCurrentWorkspaceFolder(): string {
-    return vscode.workspace.workspaceFolders ? vscode.workspace.workspaceFolders[0].uri.fsPath : "";
+    return this.workspaceFolder?.uri.fsPath
+      ?? (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders.length > 0
+        ? vscode.workspace.workspaceFolders[0].uri.fsPath
+        : "");
   }
 }
